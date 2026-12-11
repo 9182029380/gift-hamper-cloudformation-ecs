@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Christmas Gift Hamper</title>
+<style>
+  body { font-family: Segoe UI, Arial, sans-serif; background: #f6f2ea; color: #222; margin: 0; padding: 16px; }
+  main { max-width: 760px; margin: 24px auto; }
+  h1 { color: #8b1e2d; text-align: center; }
+  .box { background: #fff; border: 1px solid #ddd3c4; border-radius: 10px; padding: 20px; }
+  input { width: 100%; box-sizing: border-box; padding: 10px; margin: 6px 0 12px; font-size: 16px; }
+  button { background: #1f6f4a; color: #fff; border: 0; border-radius: 6px; padding: 10px 18px; font-size: 15px; cursor: pointer; }
+  button:disabled { background: #999; cursor: default; }
+  #cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
+  .chosen { border: 3px solid #1f6f4a; }
+  .dim { opacity: .45; }
+  #message { text-align: center; min-height: 24px; font-weight: 600; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>&#127876; Christmas Gift Hamper</h1>
+  <p id="message" role="status"></p>
+
+  <form id="login" class="box">
+    <label for="employeeId">Employee ID</label>
+    <input id="employeeId" required maxlength="20">
+    <label for="email">Work email</label>
+    <input id="email" type="email" required maxlength="150">
+    <button type="submit">Continue</button>
+  </form>
+
+  <section id="cards" hidden></section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+let credentials;
+
+async function api(path, body) {
+  const res = await fetch(path, body && {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  });
+  if (!res.ok) throw Object.assign(new Error('Request failed'), { status: res.status });
+  return res.json();
+}
+
+function show(hampers, selectedId) {
+  const done = selectedId !== null;
+  $('login').hidden = true;
+  $('cards').hidden = false;
+  $('cards').replaceChildren(...hampers.map(h => {
+    const card = document.createElement('div');
+    card.className = 'box' + (done ? (h.id === selectedId ? ' chosen' : ' dim') : '');
+    const title = document.createElement('h3');
+    title.textContent = h.name;
+    const text = document.createElement('p');
+    text.textContent = h.description;
+    const button = document.createElement('button');
+    button.textContent = done && h.id === selectedId ? 'Your gift' : 'Choose';
+    button.disabled = done;
+    button.onclick = () => choose(hampers, h);
+    card.append(title, text, button);
+    return card;
+  }));
+}
+
+async function choose(hampers, hamper) {
+  if (!confirm(`Choose "${hamper.name}"? You cannot change it later.`)) return;
+  try {
+    const me = await api('/api/selections', { ...credentials, hamperId: hamper.id });
+    show(hampers, me.selectedHamperId);
+    $('message').textContent = 'Saved. Merry Christmas!';
+  } catch (e) {
+    if (e.status === 409) {
+      const me = await api('/api/login', credentials);
+      show(hampers, me.selectedHamperId);
+      $('message').textContent = 'You have already selected your gift.';
+    } else {
+      $('message').textContent = 'Something went wrong. Please try again.';
+    }
+  }
+}
+
+$('login').onsubmit = async event => {
+  event.preventDefault();
+  credentials = { employeeId: $('employeeId').value, email: $('email').value };
+  try {
+    const me = await api('/api/login', credentials);
+    const hampers = await api('/api/hampers');
+    show(hampers, me.selectedHamperId);
+    $('message').textContent = me.selectedHamperId === null
+      ? `Hello ${me.name}, pick one hamper.`
+      : `Hello ${me.name}, you have already selected your gift.`;
+  } catch (e) {
+    $('message').textContent = e.status === 401
+      ? 'Employee ID and email do not match.'
+      : 'Something went wrong. Please try again.';
+  }
+};
+</script>
+</body>
+</html>

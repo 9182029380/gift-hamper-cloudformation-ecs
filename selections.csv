@@ -1,0 +1,4 @@
+employee_id,name,email,hamper,selected_at_utc
+"EMP001","Asha Rao","asha@example.com","Sweet Treats Hamper","2026-12-11 04:45:06"
+"EMP002","Ravi Teja","ravi@example.com","Sweet Treats Hamper","2026-12-11 05:13:32"
+"EMP003","Meena Iyer","meena@example.com",,
